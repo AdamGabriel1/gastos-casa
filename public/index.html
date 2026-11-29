@@ -62,8 +62,9 @@
   </section>
 
   <section>
-    <h2>Despesas do mês</h2>
-    <table id="despesas"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class="num">Valor</th></tr></thead><tbody></tbody></table>
+    <h2>Despesas do mês <a id="exportar" class="muted" style="font-size:.85rem;margin-left:8px" href="#">exportar CSV</a></h2>
+    <table id="despesas"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class="num">Valor</th><th></th></tr></thead><tbody></tbody></table>
+    <p class="msg" id="msg-lista"></p>
   </section>
 </main>
 <script>
@@ -99,8 +100,9 @@ async function carregarMes() {
     <td class="num ${c.meta ? (c.saldo >= 0 ? 'ok' : 'bad') : ''}">${c.meta ? brl(c.saldo) : '—'}</td></tr>`).join('');
   const despesas = await api(`/api/despesas?mes=${mes}`);
   $('#despesas tbody').innerHTML = despesas.map(d => `
-    <tr><td>${esc(d.data)}</td><td>${esc(d.descricao)}</td><td>${esc(d.categoria)}</td><td class="num">${brl(d.valor)}</td></tr>`).join('')
-    || '<tr><td colspan="4" class="muted">Nenhuma despesa neste mês.</td></tr>';
+    <tr><td>${esc(d.data)}</td><td>${esc(d.descricao)}</td><td>${esc(d.categoria)}</td><td class="num">${brl(d.valor)}</td><td><button class="apagar-despesa" data-id="${d.id}" title="apagar" style="background:none;color:var(--muted);padding:2px 6px">×</button></td></tr>`).join('')
+    || '<tr><td colspan="5" class="muted">Nenhuma despesa neste mês.</td></tr>';
+  $('#exportar').href = `/api/exportar?mes=${mes}`;
 }
 
 $('#mes').value = mesAtual();
@@ -126,6 +128,15 @@ $('#categoria').addEventListener('submit', async e => {
     e.target.reset(); $('#msg-cat').textContent = 'Categoria criada.';
     await carregarCategorias(); carregarMes();
   } catch (err) { $('#msg-cat').textContent = err.message; }
+});
+
+$('#despesas').addEventListener('click', async e => {
+  const b = e.target.closest('button.apagar-despesa');
+  if (!b || !confirm('Apagar esta despesa?')) return;
+  try {
+    await fetch(`/api/despesas/${b.dataset.id}`, { method: 'DELETE' });
+    carregarMes();
+  } catch (err) { $('#msg-lista').textContent = err.message; }
 });
 
 carregarCategorias().then(carregarMes).catch(e => alert(e.message));
